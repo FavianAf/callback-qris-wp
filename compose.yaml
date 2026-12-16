@@ -1,0 +1,51 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy_data:/data          # sertifikat HTTPS, jangan sampai hilang
+      - caddy_config:/config
+      - app_storage:/app/storage  # log dan cache
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_DATABASE: ${DB_DATABASE}
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    # TIDAK ada "ports:" -> Postgres tidak terekspos ke internet
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Aktifkan HANYA kalau controller memakai job/queue (dispatch / ShouldQueue)
+  # queue:
+  #   build: .
+  #   restart: unless-stopped
+  #   env_file: .env
+  #   entrypoint: ["php", "artisan", "queue:work", "--tries=3", "--max-time=3600"]
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pgdata:
+  app_storage:

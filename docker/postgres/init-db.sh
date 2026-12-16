@@ -1,0 +1,7 @@
+#!/bin/bash
+set -e
+
+psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<-EOSQL
+  CREATE ROLE "$DB_USERNAME" LOGIN PASSWORD '$DB_PASSWORD';
+  CREATE DATABASE "$DB_DATABASE" OWNER "$DB_USERNAME";
+EOSQL
